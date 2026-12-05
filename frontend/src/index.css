@@ -1,0 +1,187 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: #0a0a0a;
+  color: #fff;
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior: none;
+}
+
+/* 深空星尘背景 */
+.starfield {
+  background-image:
+    radial-gradient(1px 1px at 24px 36px, rgba(255, 255, 255, 0.5), transparent),
+    radial-gradient(1px 1px at 120px 90px, rgba(147, 197, 253, 0.45), transparent),
+    radial-gradient(1.5px 1.5px at 200px 40px, rgba(255, 255, 255, 0.35), transparent),
+    radial-gradient(1px 1px at 80px 160px, rgba(196, 181, 253, 0.4), transparent),
+    radial-gradient(1px 1px at 260px 200px, rgba(255, 255, 255, 0.28), transparent);
+  background-size: 300px 260px;
+  background-repeat: repeat;
+  animation: star-drift 120s linear infinite;
+}
+
+@keyframes star-drift {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: -300px -260px;
+  }
+}
+
+/* 解锁节点呼吸光 */
+@keyframes breathe {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 1px rgba(59, 130, 246, 0.45),
+      0 0 14px rgba(59, 130, 246, 0.25),
+      inset 0 0 12px rgba(59, 130, 246, 0.06);
+  }
+  50% {
+    box-shadow:
+      0 0 0 1px rgba(96, 165, 250, 0.9),
+      0 0 30px rgba(59, 130, 246, 0.6),
+      inset 0 0 18px rgba(59, 130, 246, 0.12);
+  }
+}
+
+.node-unlocked {
+  animation: breathe 2.6s ease-in-out infinite;
+}
+
+.node-completed {
+  box-shadow:
+    0 0 0 1px rgba(251, 191, 36, 0.75),
+    0 0 22px rgba(245, 158, 11, 0.35),
+    inset 0 0 14px rgba(245, 158, 11, 0.08);
+}
+
+/* 标记光点闪烁 */
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.35);
+  }
+}
+
+.twinkle {
+  animation: twinkle 3.2s ease-in-out infinite;
+}
+
+/* Loading 轨道 */
+@keyframes orbit {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.orbit-slow {
+  animation: orbit 8s linear infinite;
+}
+
+.orbit-fast {
+  animation: orbit 3.4s linear infinite reverse;
+}
+
+/* 抽屉滚动条隐藏但可滚动 */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* React Flow 细节收敛 */
+.react-flow__attribution {
+  display: none !important;
+}
+
+.react-flow__node {
+  font-family: inherit;
+}
+
+.react-flow__handle {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.react-flow__edge-path {
+  stroke-dasharray: 6 6;
+}
+
+.react-flow__edge.animated .react-flow__edge-path {
+  animation: dash 1.6s linear infinite;
+}
+
+@keyframes dash {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+/* 搜索框 focus 去除默认 outline，改用清晰的 focus-visible 焦点环 */
+input:focus {
+  outline: none;
+}
+
+:focus-visible {
+  outline: 2px solid rgba(96, 165, 250, 0.7);
+  outline-offset: 2px;
+}
+
+/* 真实移动端：手机壳铺满视口，隐藏仿真刘海与壳外信息 */
+@media (max-width: 480px), (max-height: 860px) {
+  .app-stage {
+    padding: 0 !important;
+    min-height: 100dvh;
+  }
+  .phone-shell {
+    width: 100vw !important;
+    height: 100dvh !important;
+    max-width: 430px;
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+  }
+  .desktop-only {
+    display: none !important;
+  }
+  .notch {
+    display: none !important;
+  }
+}
+
+.tab-bar {
+  padding-bottom: max(env(safe-area-inset-bottom), 4px);
+}
+
+/* 尊重系统「减少动态效果」偏好 */
+@media (prefers-reduced-motion: reduce) {
+  .starfield,
+  .node-unlocked,
+  .twinkle,
+  .orbit-slow,
+  .orbit-fast,
+  .react-flow__edge.animated .react-flow__edge-path {
+    animation: none !important;
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "name": "zhihu-star-map-backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "知乎星图 · 企业级后端服务（分层架构 + SQLite 持久化 + 多 Provider LLM）",
+  "main": "src/server.js",
+  "scripts": {
+    "dev": "node --disable-warning=ExperimentalWarning --watch src/server.js",
+    "start": "node --disable-warning=ExperimentalWarning src/server.js",
+    "migrate": "node --disable-warning=ExperimentalWarning scripts/migrate.js",
+    "seed": "node --disable-warning=ExperimentalWarning scripts/seed.js",
+    "test": "node --disable-warning=ExperimentalWarning --test \"tests/*.test.js\"",
+    "test:unit": "node --disable-warning=ExperimentalWarning --test tests/llm-contract.test.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2",
+    "zod": "^3.24.1"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}

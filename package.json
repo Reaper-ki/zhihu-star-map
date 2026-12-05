@@ -1,0 +1,20 @@
+{
+  "name": "zhihu-star-map",
+  "version": "1.0.0",
+  "private": true,
+  "description": "知乎星图 · 企业级 H5 产品（AI × 知识与探索）",
+  "scripts": {
+    "start": "node server.js",
+    "install:all": "npm --prefix backend install && npm --prefix frontend install",
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build": "npm --prefix frontend run build",
+    "typecheck": "npm --prefix frontend exec tsc -- --noEmit",
+    "test:unit": "npm --prefix backend run test",
+    "test:e2e": "node tests/e2e.cjs",
+    "migrate": "npm --prefix backend run migrate"
+  },
+  "devDependencies": {
+    "playwright": "^1.49.0"
+  }
+}
