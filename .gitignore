@@ -11,3 +11,4 @@ screenshots/*.webm
 *.log
 .workbuddy/
 *.genie
+output/
