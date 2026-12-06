@@ -12,3 +12,5 @@ screenshots/*.webm
 .workbuddy/
 *.genie
 output/
+
+.deploy/
