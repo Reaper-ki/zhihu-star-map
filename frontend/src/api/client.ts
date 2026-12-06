@@ -63,6 +63,21 @@ export function getDeviceSecret(): string {
   return secret;
 }
 
+/**
+ * 知乎 OAuth 回调后，服务端把 JWT 放在 URL 片段（#zsm_token=...）里重定向回来。
+ * 片段不会进入服务端日志与 Referer，读完立即从地址栏抹掉。
+ */
+export function consumeZhihuLoginToken(): string | null {
+  const hash = window.location.hash;
+  if (!hash || !hash.includes('zsm_token=')) return null;
+  const match = hash.match(/zsm_token=([^&]+)/);
+  if (!match) return null;
+  const token = decodeURIComponent(match[1]);
+  tokenStore.set(token);
+  window.history.replaceState(null, '', window.location.pathname + window.location.search);
+  return token;
+}
+
 function persistDeviceSecret(secret?: string) {
   if (secret) localStorage.setItem(SECRET_KEY, secret);
 }

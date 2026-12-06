@@ -55,6 +55,105 @@ function newDeviceSecret() {
   return crypto.randomBytes(32).toString('hex');
 }
 
+/* ------------------------------ 知乎 OAuth 登录 ------------------------------ */
+
+/**
+ * 知乎 OAuth（Authorization Code Flow）。
+ * 授权页：https://openapi.zhihu.com/authorize?app_id=..&redirect_uri=..&response_type=code
+ * 换 token：POST https://openapi.zhihu.com/access_token
+ * 回调参数实测为 authorization_code（兼容 code）。
+ * app_id / app_key 需向 product-platform@zhihu.com 申请后填入环境变量。
+ */
+const ZHIHU_AUTHORIZE_URL = 'https://openapi.zhihu.com/authorize';
+const ZHIHU_TOKEN_URL = 'https://openapi.zhihu.com/access_token';
+
+/** 回调地址必须与申请时登记的一致；线上域名由环境变量指定 */
+function getRedirectUri(req) {
+  if (process.env.ZHIHU_REDIRECT_URI) return process.env.ZHIHU_REDIRECT_URI;
+  const proto = req.headers['x-forwarded-proto'] || req.protocol || 'https';
+  const host = req.headers['x-forwarded-host'] || req.get('host');
+  return `${proto}://${host}/api/auth/zhihu/callback`;
+}
+
+/** 发起授权：把用户重定向到知乎授权页 */
+authRouter.get(
+  '/zhihu/start',
+  rateLimit({ keyPrefix: 'auth', max: 30 }),
+  asyncHandler(async (req, res) => {
+    const appId = process.env.ZHIHU_APP_ID;
+    if (!appId) {
+      throw badRequest('尚未配置知乎 app_id，请先向知乎开放平台申请', 'ZHIHU_NOT_CONFIGURED');
+    }
+    const url = new URL(ZHIHU_AUTHORIZE_URL);
+    url.searchParams.set('app_id', appId);
+    url.searchParams.set('redirect_uri', getRedirectUri(req));
+    url.searchParams.set('response_type', 'code');
+    res.redirect(url.toString());
+  }),
+);
+
+/**
+ * 接收授权凭证的回调地址。
+ * 知乎会把用户重定向到这里并附带授权码，这里用 code 换取 access_token，
+ * 再签发本系统自己的 JWT，重定向回前端完成登录。
+ */
+authRouter.get(
+  '/zhihu/callback',
+  rateLimit({ keyPrefix: 'auth', max: 30 }),
+  asyncHandler(async (req, res) => {
+    const code = req.query.authorization_code || req.query.code;
+    const appId = process.env.ZHIHU_APP_ID;
+    const appKey = process.env.ZHIHU_APP_KEY;
+
+    if (!code) {
+      return res.redirect('/?zhihu_error=missing_code');
+    }
+    if (!appId || !appKey) {
+      return res.redirect('/?zhihu_error=not_configured');
+    }
+
+    const redirectUri = getRedirectUri(req);
+    const tokenRes = await fetch(ZHIHU_TOKEN_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        app_id: appId,
+        app_key: appKey,
+        grant_type: 'authorization_code',
+        redirect_uri: redirectUri,
+        code: String(code),
+      }),
+      signal: req.abortSignal,
+    });
+
+    if (!tokenRes.ok) {
+      return res.redirect('/?zhihu_error=token_exchange_failed');
+    }
+
+    const tokenData = await tokenRes.json().catch(() => ({}));
+    const zhihuToken = tokenData.access_token;
+    if (!zhihuToken) {
+      return res.redirect('/?zhihu_error=no_access_token');
+    }
+
+    // 以知乎授权凭证的稳定标识派生本系统账号，避免保存知乎 token 明文
+    const zhihuUid = String(
+      tokenData.user_id || tokenData.uid || tokenData.open_id || zhihuToken.slice(0, 16),
+    );
+    const deviceId = `zh_${crypto.createHash('sha256').update(zhihuUid).digest('hex').slice(0, 32)}`;
+
+    let user = userRepository.findByDeviceId(deviceId);
+    if (!user) {
+      user = userRepository.createUser(deviceId, hashSecret(newDeviceSecret()));
+    }
+    userRepository.touch(user.id);
+
+    const jwtToken = signToken(user);
+    // token 通过 URL 片段传递，避免进入服务端日志与 Referer
+    return res.redirect(`/?zhihu_login=1#zsm_token=${encodeURIComponent(jwtToken)}`);
+  }),
+);
+
 /* --------------------------------- 会话管理 -------------------------------- */
 
 /**

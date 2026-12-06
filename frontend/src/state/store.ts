@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { api, ApiError, generatePathStream, tokenStore } from '../api/client';
+import { api, ApiError, consumeZhihuLoginToken, generatePathStream, tokenStore } from '../api/client';
 import type {
   AskResponse,
   ChatMessage,
@@ -133,6 +133,14 @@ export function toast(message: string, tone: Toast['tone'] = 'info') {
 export const actions = {
   /** 建立（或恢复）会话。用 in-flight Promise 去重，失败后允许下次重试。 */
   async initSession(): Promise<boolean> {
+    // 知乎 OAuth 回调带回的 token 优先使用，不再新建匿名设备账号
+    const zhihuToken = consumeZhihuLoginToken();
+    if (zhihuToken) {
+      setState({ sessionReady: true });
+      toast('已通过知乎账号登录', 'success');
+      return true;
+    }
+
     if (state.session && tokenStore.get()) return true;
     if (sessionPromise) return sessionPromise;
 
