@@ -30,9 +30,14 @@ function signToken(user) {
 }
 
 function readToken(req) {
+  // 反代网关可能注入/覆盖 Authorization 头（如 sit_xxx），
+  // 因此优先读自定义头；自托管环境仍兼容标准 Bearer。
+  const custom = req.headers['x-zsm-token'];
+  if (typeof custom === 'string' && custom.trim()) return custom.trim();
   const header = req.headers.authorization || '';
-  if (header.startsWith('Bearer ')) return header.slice(7).trim();
-  // 只接受 Authorization 头：URL 令牌会泄漏进浏览器历史与第三方日志
+  if (header.startsWith('Bearer ') && !header.slice(7).startsWith('sit_')) {
+    return header.slice(7).trim();
+  }
   return null;
 }
 
@@ -42,15 +47,40 @@ function requireAuth(req, res, next) {
   if (!token) return next(unauthorized('缺少访问令牌'));
 
   let payload;
-  try {
-    payload = jwt.verify(token, config.auth.jwtSecret, { issuer: config.auth.issuer });
-  } catch (err) {
-    const message = err.name === 'TokenExpiredError' ? '登录状态已过期，请重新进入' : '访问令牌无效';
-    return next(unauthorized(message, err.name === 'TokenExpiredError' ? 'TOKEN_EXPIRED' : 'TOKEN_INVALID'));
+  let lastErr = null;
+  // 沙箱多实例环境下，签发/验签可能落在不同进程、各自加载不同密钥。
+  // 依次尝试主密钥与兼容密钥，任何一个验过即视为有效。
+  for (const secret of [config.auth.jwtSecret, ...(config.auth.jwtVerifySecrets || [])]) {
+    try {
+      payload = jwt.verify(token, secret, { issuer: config.auth.issuer });
+      break;
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  if (!payload) {
+    const message = lastErr?.name === 'TokenExpiredError' ? '登录状态已过期，请重新进入' : '访问令牌无效';
+    return next(unauthorized(message, lastErr?.name === 'TokenExpiredError' ? 'TOKEN_EXPIRED' : 'TOKEN_INVALID'));
   }
 
-  const user = userRepository.findById(payload.sub);
-  if (!user) return next(unauthorized('用户不存在或已失效'));
+  // 优先查库（自托管/持久化环境）；查不到时从 JWT 声明构造用户。
+  // 无状态沙箱部署中每次请求可能是独立实例、SQLite 文件不共享，
+  // 此时必须信任已验签的 JWT 声明，否则所有鉴权接口都会因查不到用户而失败。
+  let user = userRepository.findById(payload.sub);
+  if (!user) {
+    if (!payload.sub || !payload.did) {
+      return next(unauthorized('用户不存在或已失效'));
+    }
+    user = {
+      id: payload.sub,
+      deviceId: payload.did,
+      phone: null,
+      nickname: null,
+      tokenVersion: payload.tv,
+      createdAt: new Date().toISOString(),
+      lastSeenAt: new Date().toISOString(),
+    };
+  }
 
   // token_version 不匹配 => 已被作废
   if (user.tokenVersion !== payload.tv) {

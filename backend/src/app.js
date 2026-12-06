@@ -71,9 +71,16 @@ function createApp() {
   app.use('/api', streamRoutes);
 
   /* ------------------------- 生产环境：托管前端构建产物 ------------------------- */
-  // 单端口部署时由后端同时服务前端静态资源（Vite 已构建到 frontend/dist）
-  const frontendDist = path.resolve(__dirname, '..', '..', 'frontend', 'dist');
-  if (fs.existsSync(frontendDist)) {
+  // 单端口部署时由后端同时服务前端静态资源。
+  // 依次尝试：环境变量 → 构建产物同级 dist → 开发时 frontend/dist。
+  const candidates = [
+    process.env.FRONTEND_DIST,
+    path.resolve(__dirname, 'public'),
+    path.resolve(__dirname, 'dist'),
+    path.resolve(__dirname, '..', '..', 'frontend', 'dist'),
+  ].filter(Boolean);
+  const frontendDist = candidates.find((p) => fs.existsSync(path.join(p, 'index.html')));
+  if (frontendDist) {
     app.use(express.static(frontendDist));
     app.get('*', (req, res, next) => {
       if (req.path.startsWith('/api')) return next();

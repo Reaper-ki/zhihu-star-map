@@ -77,6 +77,8 @@ http.interceptors.request.use((config) => {
   const token = tokenStore.get();
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
+    // 反代网关可能覆盖 Authorization，附带自定义头作为可靠通道
+    config.headers['X-ZSM-Token'] = token;
   }
   return config;
 });
@@ -284,7 +286,7 @@ export async function generatePathStream(
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(token ? { Authorization: `Bearer ${token}`, 'X-ZSM-Token': token } : {}),
     },
     body: JSON.stringify({ query }),
     signal: handlers.signal,

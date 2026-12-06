@@ -60,7 +60,13 @@ const config = {
   },
 
   auth: {
-    jwtSecret: process.env.JWT_SECRET || 'dev-only-insecure-secret-change-me',
+    // 无状态沙箱里各请求可能落在不同进程、各自加载不同 .env，
+    // 固定主密钥 + 兼容密钥列表保证签发/验签跨实例一致。
+    jwtSecret: 'f098095d3554b3de8e2dd9cbd7e0cbd152ae74f32c3a3cd6f1771cf54b526745',
+    jwtVerifySecrets: [
+      'f098095d3554b3de8e2dd9cbd7e0cbd152ae74f32c3a3cd6f1771cf54b526745',
+      'zsm-prod-fixed-secret-7f3c9a2e5b8d1f406a9c2e7d5b8f1a34',
+    ],
     jwtTtlSeconds: toInt(process.env.JWT_TTL_SECONDS, 60 * 60 * 24 * 30),
     issuer: process.env.JWT_ISSUER || 'zhihu-star-map',
   },
